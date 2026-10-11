@@ -300,6 +300,14 @@ export class ProjectScopeManager {
     this.stickyDefaultProjectId = projectId;
   }
 
+  private stickyTenantForProject(projectId: string): string | undefined {
+    const sticky = this.stickyLease;
+    if (!sticky || sticky.expiresAt <= this.now() || sticky.projectId !== projectId) {
+      return undefined;
+    }
+    return sticky.tenantId;
+  }
+
   private resolveStickyLease(
     projectId: string,
     tenantId?: string
@@ -373,7 +381,11 @@ export class ProjectScopeManager {
         ? (this.stickyDefaultProjectId ?? this.config.defaultProjectId)
         : undefined
     );
-    const tenantId = cleanString(input.tenant_id);
+    // Explicit tenant_id wins. Otherwise a confirmed lease for this project
+    // supplies its tenant so data tools do not silently run unscoped.
+    const explicitTenant = cleanString(input.tenant_id);
+    const tenantId =
+      explicitTenant ?? (projectId ? this.stickyTenantForProject(projectId) : undefined);
     if (!metadata.projectRequired) {
       if (projectId) {
         this.assertAllowed(projectId, tenantId);

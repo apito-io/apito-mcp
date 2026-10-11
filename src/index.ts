@@ -21,7 +21,7 @@ import { SchemaParser } from './schema-parser.js';
 import { FieldResolver } from './field-resolver.js';
 import type { ParsedField, ValidationInput, SchemaPreviewSource, ApitoModel } from './types.js';
 import { filterToolsByEdition } from './mcp-edition.js';
-import { PLATFORM_TOOL_DEFINITIONS } from './platform-tools.js';
+import { PLATFORM_TOOL_DEFINITIONS, TENANT_ID_PARAM } from './platform-tools.js';
 import { handlePlatformTool, PLATFORM_TOOL_NAMES } from './platform-handlers.js';
 import { getSaasAuthGuideContent } from './guides/saas-auth-guide.js';
 import {
@@ -44,6 +44,22 @@ import {
     physicalHealthVerdict,
     type ModelPhysicalHealth,
 } from './physical-health.js';
+
+function withListChoiceValidation(
+    subType?: string,
+    validation?: ValidationInput
+): ValidationInput | undefined {
+    if (!validation && subType !== 'multiSelect' && subType !== 'dropdown') {
+        return validation;
+    }
+    const next: ValidationInput = { ...(validation || {}) };
+    if (subType === 'multiSelect') {
+        next.is_multi_choice = true;
+    } else if (subType === 'dropdown' && next.is_multi_choice === undefined) {
+        next.is_multi_choice = false;
+    }
+    return next;
+}
 
 const SOURCE_PARAM_SCHEMA = {
     type: 'string',
@@ -96,7 +112,7 @@ export class ApitoMCPServer {
             },
             {
                 capabilities: {
-                    tools: {},
+                    tools: { listChanged: true },
                     prompts: {},
                     resources: {},
                 },
@@ -120,7 +136,7 @@ export class ApitoMCPServer {
                 result: {
                     protocolVersion: '2024-11-05',
                     capabilities: {
-                        tools: {},
+                        tools: { listChanged: true },
                         prompts: {},
                         resources: {},
                     },
@@ -302,7 +318,7 @@ export class ApitoMCPServer {
                 {
                     name: 'create_model',
                     description:
-                        'Create a new model. On pro engines with schema versioning, this **stages** a draft (not published). Verify with get_effective_schema; user must publish in Console → Schema Changes before data tools work. **SaaS:** For project-wide data shared by all tenants (no tenant isolation), set `is_common_model: true` — see `get_saas_model_guide` or resource `apito://saas-model-guide`. Default (omit or false) = tenant-scoped model.',
+                        'Create a new model. On pro engines with schema versioning, this **stages** a draft (not published). Verify with get_effective_schema; user must publish in Console → Schema Changes before data tools work. For project-wide data shared by all tenants (no tenant isolation), set `is_common_model: true` — works on SaaS **and** general projects. See `get_saas_model_guide`. Default (omit or false) = tenant-scoped. After create, MCP re-reads projectModelsInfo (mutation echo of is_common_model is untrusted) and promotes if the flag did not stick.',
                     inputSchema: {
                         type: 'object',
                         properties: {
@@ -318,7 +334,7 @@ export class ApitoMCPServer {
                             is_common_model: {
                                 type: 'boolean',
                                 description:
-                                    'SaaS only: when true, this is a **common (project-wide) model** — not tied to any tenant, no tenant_id scoping, all tenants read/write the same rows. Use for shared catalogs, release policies, global reference data. When false/omitted, model is tenant-scoped (each tenant sees only their rows). Call get_saas_model_guide before using.',
+                                    'When true, this is a **common (project-wide) model** — not tied to any tenant, no tenant_id scoping, all tenants read/write the same rows. Use for shared catalogs, app_config, release policies, global reference data. Applies on SaaS and general projects. When false/omitted, model is tenant-scoped. Call get_saas_model_guide before using.',
                             },
                         },
                         required: ['model_name'],
@@ -528,7 +544,7 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
                 {
                     name: 'update_model',
                     description:
-                        'Update model metadata (not fields). Use `is_common_model: true` to promote an existing model to project-wide (common) storage on SaaS projects. Models with rows require `common_model_migration: promote`. Demotion is not supported. Also supports `single_page_model`. At least one of is_common_model or single_page_model must be provided.',
+                        'Update model metadata (not fields). Use `is_common_model: true` to promote an existing model to project-wide (common) storage (SaaS and general). Models with rows require `common_model_migration: promote`. Demotion is not supported. Also supports `single_page_model`. At least one of is_common_model or single_page_model must be provided. MCP verifies the flag via projectModelsInfo after the mutation (do not trust the mutation echo).',
                     inputSchema: {
                         type: 'object',
                         properties: {
@@ -678,7 +694,7 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
                 {
                     name: 'get_model_schema',
                     description:
-                        'Get fields, connections, and is_common_model for a model. Defaults to effective schema when a draft exists. Staged models/fields are visible with source=effective or draft. To remove a schema connection: use delete_relation **once** (both models updated automatically). Read connections[].model and known_as from get_model_schema. Do not guess from document field names. For object/repeated GraphQL shapes, call get_field_design_guide.',
+                        'Get fields, connections, unique_keys, and is_common_model for a model. Defaults to effective schema when a draft exists. Staged models/fields/unique keys are visible with source=effective or draft. Empty unique_keys means no composite unique index. To remove a schema connection: use delete_relation **once** (both models updated automatically). Read connections[].model and known_as from get_model_schema. Do not guess from document field names. For object/repeated GraphQL shapes, call get_field_design_guide.',
                     inputSchema: {
                         type: 'object',
                         properties: {
@@ -889,6 +905,44 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
                     },
                 },
                 {
+                    name: 'preview_relation_transition',
+                    description:
+                        'Read-only preview of a relation cardinality change. Returns the same safety class, counts, blockers, disclaimers, and plan_hash as Console. Does not stage or publish.',
+                    inputSchema: {
+                        type: 'object',
+                        properties: {
+                            from_model: { type: 'string' },
+                            to_model: { type: 'string' },
+                            known_as: { type: 'string' },
+                            from_relation: { type: 'string', enum: ['has_one', 'has_many'] },
+                            to_relation: { type: 'string', enum: ['has_one', 'has_many'] },
+                            target_from_relation: { type: 'string', enum: ['has_one', 'has_many'] },
+                            target_to_relation: { type: 'string', enum: ['has_one', 'has_many'] },
+                        },
+                        required: ['from_model', 'to_model', 'from_relation', 'to_relation', 'target_from_relation', 'target_to_relation'],
+                    },
+                },
+                {
+                    name: 'migrate_relation',
+                    description:
+                        'Stage a relation cardinality migration. Requires a current plan_hash from preview_relation_transition and the engine acknowledgement string. Does not publish. A human must review and publish in Console.',
+                    inputSchema: {
+                        type: 'object',
+                        properties: {
+                            from_model: { type: 'string' },
+                            to_model: { type: 'string' },
+                            known_as: { type: 'string' },
+                            from_relation: { type: 'string', enum: ['has_one', 'has_many'] },
+                            to_relation: { type: 'string', enum: ['has_one', 'has_many'] },
+                            target_from_relation: { type: 'string', enum: ['has_one', 'has_many'] },
+                            target_to_relation: { type: 'string', enum: ['has_one', 'has_many'] },
+                            plan_hash: { type: 'string' },
+                            acknowledgement: { type: 'string' },
+                        },
+                        required: ['from_model', 'to_model', 'from_relation', 'to_relation', 'target_from_relation', 'target_to_relation', 'plan_hash', 'acknowledgement'],
+                    },
+                },
+                {
                     name: 'delete_relation',
                     description:
                         'Remove one model-to-model **schema** connection (inverse of add_relation). Calls deleteConnectionFromModel(from, to, known_as). **Bidirectional: a single call deletes the link on both models** (e.g. food↔category) — never call delete_relation twice swapping from/to for the same edge. Pick one side as from_model and pass the peer as to_model using get_model_schema(from_model).connections[].model and known_as.',
@@ -912,6 +966,46 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
                             },
                         },
                         required: ['from_model', 'to_model'],
+                    },
+                },
+                {
+                    name: 'upsert_unique_key',
+                    description:
+                        'Stage a composite unique key on a model (at least two columns). Columns are root field identifiers or has_one foreign keys such as variant_id. Does **not** publish and does **not** change live indexes. Publish from Console → Project Settings → Schema Changes. Stage the has_one relation before a key that uses its foreign key. Empty unique_keys on other models are left alone.',
+                    inputSchema: {
+                        type: 'object',
+                        properties: {
+                            model_name: {
+                                type: 'string',
+                                description: 'Model that owns the unique index, e.g. stock',
+                            },
+                            name: {
+                                type: 'string',
+                                description: 'Lowercase key name, e.g. variant_warehouse. Index becomes idx_<table>_<name>.',
+                            },
+                            columns: {
+                                type: 'array',
+                                items: { type: 'string' },
+                                description: 'Physical columns in order, at least two. Example: ["variant_id", "warehouse_id"]',
+                            },
+                        },
+                        required: ['model_name', 'name', 'columns'],
+                    },
+                },
+                {
+                    name: 'delete_unique_key',
+                    description:
+                        'Stage removal of one composite unique key by name. Does **not** publish and does **not** drop the live index until Console publish. Does not drop the table or foreign-key column.',
+                    inputSchema: {
+                        type: 'object',
+                        properties: {
+                            model_name: { type: 'string' },
+                            name: {
+                                type: 'string',
+                                description: 'unique_keys[].name from get_model_schema',
+                            },
+                        },
+                        required: ['model_name', 'name'],
                     },
                 },
                 {
@@ -949,6 +1043,7 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
                                 type: 'object',
                                 description: 'JSON for disconnecting relations',
                             },
+                            tenant_id: TENANT_ID_PARAM,
                         },
                         required: ['model_name', 'payload'],
                     },
@@ -956,7 +1051,7 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
                 {
                     name: 'get_data',
                     description:
-                        'Query or list records from a published model. Prefer where JSON filters over search (search is unreliable on JSON document fields). SaaS tenant catalog lifecycle → create_tenant/update_tenant/delete_tenant; catalog search → search_tenants. get_data on tenant is mirror/debug only. App auth users → search_app_users. Follow get_field_design_guide for subfield selection.',
+                        'Query or list records from a published model. Prefer where JSON filters over search (search is unreliable on JSON document fields). Pass tenant_id for a SaaS tenant-scoped model. If omitted, the confirmed project-scope tenant for this project is used, then TENANT_ID env. SaaS tenant catalog lifecycle → create_tenant/update_tenant/delete_tenant; catalog search → search_tenants. get_data on tenant is mirror/debug only. App auth users → search_app_users. Follow get_field_design_guide for subfield selection.',
                     inputSchema: {
                         type: 'object',
                         properties: {
@@ -986,6 +1081,7 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
                                 description:
                                     'Legacy text search — unreliable; prefer where or search_tenants / search_app_users for catalog and users',
                             },
+                            tenant_id: TENANT_ID_PARAM,
                         },
                         required: ['model_name'],
                     },
@@ -1004,6 +1100,7 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
                                 type: 'string',
                                 description: 'Document ID to delete',
                             },
+                            tenant_id: TENANT_ID_PARAM,
                         },
                         required: ['model_name', '_id'],
                     },
@@ -1022,6 +1119,7 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
                                 type: 'string',
                                 description: 'Document ID to duplicate',
                             },
+                            tenant_id: TENANT_ID_PARAM,
                         },
                         required: ['model_name', '_id'],
                     },
@@ -1044,10 +1142,8 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
             const { name, arguments: args } = request.params;
             const input = (args ?? {}) as Record<string, unknown>;
             const scopeInput = { ...input };
-            const configuredTenant = this.buildGraphQLClientOptions().tenantId?.trim();
-            if (!scopeInput.tenant_id && configuredTenant) {
-                scopeInput.tenant_id = configuredTenant;
-            }
+            // Tenant precedence is argument, then confirmed scope, then env.
+            // Env stays on the client default so it does not hide a sticky tenant.
 
             try {
                 if (name === 'prepare_project_scope') {
@@ -1154,8 +1250,16 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
                         return await this.handleGetFieldDesignGuide();
                     case 'add_relation':
                         return await this.handleAddRelation(args as any);
+                    case 'preview_relation_transition':
+                        return await this.handlePreviewRelationTransition(args as any);
+                    case 'migrate_relation':
+                        return await this.handleMigrateRelation(args as any);
                     case 'delete_relation':
                         return await this.handleDeleteRelation(args as any);
+                    case 'upsert_unique_key':
+                        return await this.handleUpsertUniqueKey(args as any);
+                    case 'delete_unique_key':
+                        return await this.handleDeleteUniqueKey(args as any);
                     case 'upsert_data':
                         return await this.handleUpsertData(args as any);
                     case 'get_data':
@@ -1417,6 +1521,57 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
         this.server.setRequestHandler(ReadResourceRequestSchema, this.readResourceHandler);
     }
 
+    /** Mutation payloads often echo is_common_model=false even when Ext persisted. */
+    private async readModelIsCommon(modelName: string): Promise<boolean | undefined> {
+        const models = await this.client!.getProjectModelsInfo(modelName);
+        const model =
+            models.find((m) => m.name === modelName) ??
+            models.find((m) => m.name?.toLowerCase() === modelName.toLowerCase());
+        return model?.is_common_model;
+    }
+
+    private async persistCommonModelFlag(
+        modelName: string,
+        wantCommon: boolean | undefined
+    ): Promise<string> {
+        if (wantCommon !== true) {
+            if (wantCommon === false) {
+                const actual = await this.readModelIsCommon(modelName);
+                if (actual === true) {
+                    return (
+                        '\n\n**Warning:** engine still reports this model as common; ' +
+                        'demotion is not supported.'
+                    );
+                }
+            }
+            return '';
+        }
+        const first = await this.readModelIsCommon(modelName);
+        if (first === true) {
+            return (
+                '\n\n**Verified common (project-wide)** via projectModelsInfo — ' +
+                'do not trust addModelToProject/updateModel echo of is_common_model. ' +
+                'On general (non-SaaS) Console, the Common Model switch used to be hidden; ' +
+                'the engine flag still applies.'
+            );
+        }
+        await this.client!.updateModel('update', modelName, {
+            isCommonModel: true,
+            commonModelMigration: 'promote',
+        });
+        const second = await this.readModelIsCommon(modelName);
+        if (second === true) {
+            return (
+                '\n\n**Promoted + verified common (project-wide)** — mutation echo was false; ' +
+                'projectModelsInfo now reports true. Publish in Console if a draft was staged.'
+            );
+        }
+        throw new Error(
+            `Failed to persist is_common_model=true on "${modelName}". ` +
+                `projectModelsInfo.is_common_model=${String(second)}.`
+        );
+    }
+
     private async handleCreateModel(args: {
         model_name: string;
         single_record?: boolean;
@@ -1427,6 +1582,11 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
         const rawResult = await this.client!.addModelToProject(
             args.model_name,
             args.single_record,
+            args.is_common_model
+        );
+
+        const verifyNote = await this.persistCommonModelFlag(
+            args.model_name,
             args.is_common_model
         );
 
@@ -1441,7 +1601,9 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
             (await this.formatStagingMutationResponse(
                 `create model "${args.model_name}"`,
                 rawResult
-            )) + scopeNote;
+            )) +
+            scopeNote +
+            verifyNote;
 
         return {
             content: [
@@ -1471,6 +1633,11 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
             singlePageModel: args.single_page_model,
         });
 
+        const verifyNote = await this.persistCommonModelFlag(
+            args.model_name,
+            args.is_common_model
+        );
+
         const scopeNote =
             args.is_common_model === true
                 ? '\n\nModel is now **common (project-wide)** — all tenants share rows; no tenant_id scoping.'
@@ -1482,7 +1649,9 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
             (await this.formatStagingMutationResponse(
                 `update model "${args.model_name}" metadata`,
                 model
-            )) + scopeNote;
+            )) +
+            scopeNote +
+            verifyNote;
 
         return {
             content: [{ type: 'text', text }],
@@ -1596,7 +1765,7 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
                 parentField: args.parent_field,
                 isObjectField: isObjectField,
                 fieldDescription: args.field_description,
-                validation: args.validation,
+                validation: withListChoiceValidation(args.field_sub_type, args.validation),
                 serial: args.serial,
             }
         );
@@ -1638,7 +1807,7 @@ For nested subfields, set parent_field (immediate parent only) and is_object_fie
                 fieldSubType: args.field_sub_type,
                 parentField: args.parent_field,
                 fieldDescription: args.field_description,
-                validation: args.validation,
+                validation: withListChoiceValidation(args.field_sub_type, args.validation),
             }
         );
 
@@ -2311,6 +2480,41 @@ Use the \`get_project_query_structure\` tool to get the mapping for your project
 **Schema versioning:** Public project GraphQL reflects **published (live)** schema only. MCP may stage draft models via system mutations; they appear in public API only after Console publish. See \`apito://schema-versioning-guide\`.`;
     }
 
+    private async handlePreviewRelationTransition(args: {
+        from_model: string;
+        to_model: string;
+        known_as?: string;
+        from_relation: string;
+        to_relation: string;
+        target_from_relation: string;
+        target_to_relation: string;
+    }) {
+        const preview = await this.client!.previewRelationTransition(args);
+        return {
+            content: [{ type: 'text', text: JSON.stringify(preview, null, 2) }],
+        };
+    }
+
+    private async handleMigrateRelation(args: {
+        from_model: string;
+        to_model: string;
+        known_as?: string;
+        from_relation: string;
+        to_relation: string;
+        target_from_relation: string;
+        target_to_relation: string;
+        plan_hash: string;
+        acknowledgement: string;
+    }) {
+        const staged = await this.client!.stageRelationTransition(args);
+        return {
+            content: [{
+                type: 'text',
+                text: `${JSON.stringify(staged, null, 2)}\n\nStaged, not published. Review the draft in Console → Schema Changes and publish there.`,
+            }],
+        };
+    }
+
     private async handleAddRelation(args: {
         from_model: string;
         to_model: string;
@@ -2318,6 +2522,21 @@ Use the \`get_project_query_structure\` tool to get the mapping for your project
         reverse_connection_type: 'has_many' | 'has_one';
         known_as?: string;
     }) {
+        const known = args.known_as || '';
+        const { models } = await this.getSchemaContext().resolveModels('effective');
+        const from = models.find((model) => model.name?.toLowerCase() === args.from_model.toLowerCase());
+        const to = models.find((model) => model.name?.toLowerCase() === args.to_model.toLowerCase());
+        const forward = from?.connections?.find((conn) => conn.model === to?.name && (conn.known_as || '') === known);
+        const reverse = to?.connections?.find((conn) => conn.model === from?.name && (conn.known_as || '') === known);
+        if (forward && reverse && (forward.relation !== args.forward_connection_type || reverse.relation !== args.reverse_connection_type)) {
+            return {
+                content: [{
+                    type: 'text',
+                    text: 'This edge already exists. A storage-changing cardinality edit must use preview_relation_transition, then migrate_relation with the returned plan_hash and acknowledgement. add_relation will not change relation storage.',
+                }],
+                isError: true,
+            };
+        }
         const connections = await this.client!.upsertConnectionToModel(
             args.from_model,
             args.to_model,
@@ -2338,6 +2557,54 @@ Use the \`get_project_query_structure\` tool to get the mapping for your project
                     text:
                         `Relation between "${args.from_model}" and "${args.to_model}".\n\nForward: ${args.from_model} ${args.forward_connection_type} ${args.to_model}\nReverse: ${args.to_model} ${args.reverse_connection_type} ${args.from_model}\n\n` +
                         text,
+                },
+            ],
+        };
+    }
+
+    private async handleUpsertUniqueKey(args: { model_name: string; name: string; columns: string[] }) {
+        const modelName = args.model_name?.trim();
+        const name = args.name?.trim();
+        const columns = (args.columns ?? []).map((column) => column.trim()).filter(Boolean);
+        if (!modelName || !name || columns.length < 2) {
+            return {
+                content: [{ type: 'text', text: 'model_name, name, and at least two columns are required. Nothing was staged.' }],
+                isError: true,
+            };
+        }
+        const staged = await this.client!.upsertUniqueKey(modelName, name, columns);
+        const text = await this.formatStagingMutationResponse(
+            `unique key ${name} on ${modelName} (${columns.join(', ')})`,
+            staged
+        );
+        return {
+            content: [
+                {
+                    type: 'text',
+                    text:
+                        text +
+                        '\n\nLive indexes are unchanged. Publish from Console → Project Settings → Schema Changes. MCP does not publish.',
+                },
+            ],
+        };
+    }
+
+    private async handleDeleteUniqueKey(args: { model_name: string; name: string }) {
+        const modelName = args.model_name?.trim();
+        const name = args.name?.trim();
+        if (!modelName || !name) {
+            return {
+                content: [{ type: 'text', text: 'model_name and name are required. Nothing was staged.' }],
+                isError: true,
+            };
+        }
+        const staged = await this.client!.deleteUniqueKey(modelName, name);
+        const text = await this.formatStagingMutationResponse(`delete unique key ${name} on ${modelName}`, staged);
+        return {
+            content: [
+                {
+                    type: 'text',
+                    text: text + '\n\nThe live index stays until Console publish. The foreign-key column is not dropped.',
                 },
             ],
         };
@@ -2774,7 +3041,7 @@ Pro Apito projects use **schema versioning**: system GraphQL mutations **stage**
 
 1. Call \`get_schema_migration_guide\` before bulk schema / migration work.
 2. Call \`get_schema_versioning_status\` at the start of schema work.
-2. Use \`create_model\`, \`add_field\`, \`rename_model\`, \`add_relation\`, etc. — these stage draft operations on pro engines.
+2. Use \`create_model\`, \`add_field\`, \`rename_model\`, \`add_relation\`, \`upsert_unique_key\`, \`delete_unique_key\`, etc. — these stage draft operations on pro engines. \`upsert_unique_key\` does not publish and does not change other projects that have no unique keys. \`add_relation\` creates a new edge. A cardinality change on an existing edge uses \`preview_relation_transition\`, then \`migrate_relation\` with that plan hash and acknowledgement. Do not publish from MCP.
 3. Verify with \`get_effective_schema\` or \`get_schema_preview(source: "draft")\`.
 4. Review the publish plan with \`get_schema_change_plan\`.
 5. End sessions with \`summarize_schema_draft_for_review\`.
@@ -2831,6 +3098,19 @@ For migrations from any source (JSON export, another project, gap diff), call \`
     }
 
     async run() {
+        // connect() resolves when the stdio pipe opens, before the client
+        // finishes initialize. A list_changed sent that early is dropped, and
+        // Cursor then reuses its previous tool list. Wait until the client
+        // sends notifications/initialized, then wait past the stale snapshot.
+        this.server.oninitialized = () => {
+            console.error('[Apito MCP] client initialized');
+            setTimeout(() => {
+                void this.server.sendToolListChanged().then(
+                    () => console.error('[Apito MCP] notifications/tools/list_changed sent'),
+                    (err) => console.error('[Apito MCP] tools/list_changed failed:', err)
+                );
+            }, 1000);
+        };
         const transport = new StdioServerTransport();
         await this.server.connect(transport);
         // Use console.error for logging (stderr) - important for STDIO servers

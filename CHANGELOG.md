@@ -48,6 +48,25 @@ All notable changes to this project are documented in this file.
 
 - Engine 2026-08-11: idle tenant catalog / settings / bulk deletes are Console + system GraphQL. MCP tenant tools unchanged; no required bump for Protiva/Rosna.
 
+## [1.8.0] - 2026-10-11
+
+### Added
+
+- **`preview_relation_transition`** and **`migrate_relation`** — preview a cardinality change, then stage it with the current `plan_hash` and the engine acknowledgement. Neither tool publishes.
+- **`upsert_unique_key`** and **`delete_unique_key`** — stage composite unique keys. Publish stays in Console.
+- **`tenant_id`** on `get_data`, `upsert_data`, `delete_data`, and `duplicate_data`.
+
+### Changed
+
+- **`add_relation`** refuses a storage-changing edit of an existing edge and points at preview + stage.
+- An omitted `tenant_id` uses the confirmed scope tenant for that same project, then `TENANT_ID` / `APITO_TENANT_ID`.
+- `create_model` / `update_model` re-read the saved model and promote a common model when the engine echo drops the flag. Copy stays promote-only.
+
+### Notes
+
+- Relation staging needs engine **v2.5.0** or newer.
+- First git tag after **v1.6.0**. The 1.7.0 public GraphQL tools and the later master commits were already pushed without a tag; this tag includes them.
+
 ## [1.7.0] - 2026-08-09
 
 ### Added — Public GraphQL surface + access-token inspect

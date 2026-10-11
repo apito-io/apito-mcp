@@ -1,5 +1,29 @@
 # apito-mcp — AI Changelog
 
+## 2026-10-11 — relation transition, tenant data, unique keys (v1.8.0)
+
+- **Changed:** `preview_relation_transition` and `migrate_relation` stage a cardinality change. `add_relation` refuses to change storage on an existing edge. Data tools take `tenant_id`. `upsert_unique_key` and `delete_unique_key` stage composite keys.
+- **Why:** Agents were upserting a new cardinality and leaving the old foreign key, and a confirmed tenant never reached `get_data`.
+- **Affected:** `src/index.ts`, `src/graphql-client.ts`, `src/project-scope.ts`. Tag **v1.8.0**. Needs engine **v2.5.0** or newer. Toggle Cursor MCP after pull.
+
+---
+
+## 2026-10-10 — data tools expose tenant_id
+
+- **Changed:** `get_data`, `upsert_data`, `delete_data`, and `duplicate_data` take `tenant_id`. Omitted calls use the confirmed sticky-lease tenant for that project, then process env.
+- **Why:** The published `get_data` schema had no tenant field, so a confirmed SDC scope never became `X-Apito-Tenant-ID`.
+- **Affected:** Shipped in **v1.8.0**.
+
+---
+
+## 2026-10-05 — stage composite unique keys
+
+- **Changed:** Tools `upsert_unique_key` and `delete_unique_key`. `get_model_schema` passes through `unique_keys`. Guide says publish stays in Console.
+- **Why:** Suchok can stage `UNIQUE (variant_id, warehouse_id)` without MCP writing live indexes or touching other projects.
+- **Affected:** Shipped in **v1.8.0**.
+
+---
+
 ## 2026-09-07 — update_model promote-only
 
 - **Changed:** Tool/schema text no longer advertises demoting a

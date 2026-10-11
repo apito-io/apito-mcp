@@ -34,10 +34,17 @@ export interface GraphQLResponse<T = any> {
     }>;
 }
 
+export interface ApitoUniqueKey {
+    name: string;
+    columns: string[];
+}
+
 export interface ApitoModel {
     name: string;
     fields: ApitoField[];
     connections?: any[];
+    /** Composite unique indexes declared on the model. Empty means none. */
+    unique_keys?: ApitoUniqueKey[];
     single_page?: boolean;
     /** SaaS: project-wide model — no tenant_id scoping; all tenants read/write shared rows. */
     is_common_model?: boolean;

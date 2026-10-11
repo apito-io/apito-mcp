@@ -2,7 +2,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 
 export type PlatformTool = Tool & { proOnly?: boolean };
 
-const TENANT_ID_PARAM = {
+export const TENANT_ID_PARAM = {
   type: 'string',
   description: 'SaaS tenant ID for this request (also sent as X-Apito-Tenant-ID). Overrides TENANT_ID env.',
 } as const;

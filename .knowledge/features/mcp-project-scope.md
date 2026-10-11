@@ -3,7 +3,7 @@ type: feature
 title: MCP project scope
 description: Fail-closed project routing and project-bound write leases
 tags: [apito-mcp, security, project-scope, graphql]
-timestamp: 2026-07-21T00:00:00Z
+timestamp: 2026-10-10T00:00:00Z
 ---
 
 # MCP project scope
@@ -27,6 +27,18 @@ There is no mutable current-project selector. Each tool call runs with a call-is
 GraphQL client and schema context. The Worker cache key includes project and tenant;
 the lease store contains project-bound records only.
 
+## Tenant on data calls
+
+`get_data`, `upsert_data`, `delete_data`, and `duplicate_data` accept `tenant_id`
+and send it as `X-Apito-Tenant-ID`. Precedence is:
+
+1. `tenant_id` on the tool call
+2. the confirmed sticky lease tenant, when the call omits `tenant_id` and the lease project matches
+3. `TENANT_ID` / `APITO_TENANT_ID` on the MCP process
+
+A lease for one project does not attach its tenant to a call for a different project.
+`list_data` uses the same parameter.
+
 ## Code map
 
 - Policy, metadata, leases, schema decoration: `src/project-scope.ts`
@@ -35,4 +47,4 @@ the lease store contains project-bound records only.
 - Worker forwarding/isolation: `src/worker.ts`
 - Tests: `test-project-scope.ts`
 
-Last Updated: 2026-07-21
+Last Updated: 2026-10-10

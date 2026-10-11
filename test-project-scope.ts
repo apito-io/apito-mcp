@@ -175,6 +175,39 @@ function testLeasesAndReads(): void {
   expectThrow(() => manager.resolve('get_data', { project_id: 'project-c' }), 'DENIED');
 }
 
+function testStickyTenantOnDataCalls(): void {
+  const config = projectScopeConfigFromEnv({
+    APITO_ALLOWED_PROJECT_IDS: 'project-a,project-b',
+    APITO_DEFAULT_PROJECT_ID: 'project-a',
+  });
+  const manager = new ProjectScopeManager(config, () => 5_000);
+  const prepared = manager.prepare({ project_id: 'project-a', tenant_id: 'tenant-sdc' });
+  manager.confirm({
+    project_id: 'project-a',
+    tenant_id: 'tenant-sdc',
+    preparation_id: prepared.preparation_id,
+  });
+
+  const read = manager.resolve('get_data', { project_id: 'project-a' });
+  assert(read?.tenantId === 'tenant-sdc', 'get_data inherits confirmed scope tenant');
+  const write = manager.resolve('upsert_data', { project_id: 'project-a' });
+  assert(write?.tenantId === 'tenant-sdc', 'upsert_data inherits confirmed scope tenant');
+
+  const explicit = manager.resolve('get_data', {
+    project_id: 'project-a',
+    tenant_id: 'tenant-other',
+  });
+  assert(explicit?.tenantId === 'tenant-other', 'explicit tenant_id overrides the sticky lease');
+
+  const otherProject = manager.resolve('get_data', { project_id: 'project-b' });
+  assert(otherProject?.tenantId === undefined, 'another project does not inherit the lease tenant');
+
+  expectThrow(
+    () => manager.resolve('upsert_data', { project_id: 'project-a', tenant_id: 'tenant-other' }),
+    'scope_lease'
+  );
+}
+
 function testToolSchemasAndMetadata(): void {
   const write = PLATFORM_TOOL_DEFINITIONS.find((tool) => tool.name === 'upsert_function');
   const read = PLATFORM_TOOL_DEFINITIONS.find((tool) => tool.name === 'list_functions');
@@ -221,11 +254,19 @@ async function testPublishedToolSchemas(): Promise<void> {
       assert(tool.inputSchema.properties?.scope_lease, `${tool.name} exposes scope_lease`);
     }
   }
+  for (const name of ['get_data', 'upsert_data', 'delete_data', 'duplicate_data', 'list_data']) {
+    const tool = (response.result.tools as Array<{
+      name: string;
+      inputSchema: { properties?: Record<string, unknown> };
+    }>).find((item) => item.name === name);
+    assert(tool?.inputSchema.properties?.tenant_id, `${name} exposes tenant_id`);
+  }
 }
 
 testHeaders();
 testConfiguration();
 testLeasesAndReads();
+testStickyTenantOnDataCalls();
 testToolSchemasAndMetadata();
 await testPublishedToolSchemas();
 console.log('Project scope tests passed');

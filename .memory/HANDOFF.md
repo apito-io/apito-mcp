@@ -1,9 +1,14 @@
 # apito-mcp — Handoff
 
+## v1.8.0 (2026-10-11)
+
+- Tagged and pushed: relation preview/stage, `tenant_id` on data tools, staged unique keys.
+- Next: toggle **apito-production-db-mcp** and the local MCP so Cursor drops the old tool schemas.
+- Do not: call publish from MCP. `./command.sh save` until asked.
+
 ## Branch
 
-- `master` — dirty. Includes Rosna parity helper scripts + prior v1.7.0
-  work. **Ask before commit/tag.**
+- `master` — tag **v1.8.0**. Prior v1.7.0 work is included in this tag.
 
 ## Done (this session)
 
@@ -24,4 +29,4 @@
 
 ## Last Updated
 
-2026-08-11
+2026-10-10

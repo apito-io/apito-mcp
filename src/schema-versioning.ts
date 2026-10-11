@@ -2,6 +2,7 @@ import type {
   ApitoConnection,
   ApitoField,
   ApitoModel,
+  ApitoUniqueKey,
   SchemaChangeExecutionRecord,
   SchemaPreviewSource,
   SchemaVersioningStatus,
@@ -18,6 +19,7 @@ type RawModel = {
   ext?: Record<string, unknown>;
   fields?: ApitoField[];
   connections?: ApitoConnection[];
+  unique_keys?: ApitoUniqueKey[];
 };
 
 type SchemaDiffPayload = {
@@ -74,13 +76,21 @@ function modelsFromSchema(schema: { models?: RawModel[] } | null): RawModel[] {
   }) as RawModel[];
 }
 
+function extFlagTrue(ext: Record<string, unknown> | undefined, key: string): boolean {
+  return ext?.[key] === true;
+}
+
 function toApitoModel(raw: RawModel): ApitoModel {
   return {
     name: raw.name!,
     fields: raw.fields ?? [],
     connections: raw.connections ?? [],
+    unique_keys: raw.unique_keys ?? [],
     single_page: raw.single_page,
-    is_common_model: raw.is_common_model,
+    // Schema preview JSON often stores the flag only on Ext; GraphQL echoes
+    // is_common_model=false even when Ext is true.
+    is_common_model:
+      raw.is_common_model === true || extFlagTrue(raw.ext, 'is_common_model'),
   };
 }
 
