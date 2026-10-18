@@ -1,5 +1,36 @@
 # apito-mcp — AI Changelog
 
+## 2026-10-13 — retire the Worker tool server
+
+- **Changed:** `src/worker.ts` now returns 410. Docs point remote clients at the engine URL.
+- **Why:** The Worker must not stay a second tool implementation.
+- **Affected:** `src/worker.ts`, `README.md`, `DEPLOYMENT.md`, `TESTING.md`, `.knowledge/ARCHITECTURE.md`. Typecheck was not run. Uncommitted.
+
+
+
+## 2026-10-13 — remote MCP URL/OAuth plan
+
+- **Changed:** Refined the plan to implement standards-based Streamable HTTP and the full MCP adapter inside the existing Go engine router, with clean Cloud/local/custom URLs, shared OAuth approval, SystemLog telemetry, and a Go stdio-to-HTTP bridge. The TypeScript runtime is temporary parity/rollback support. Remote OAuth uses a resource-bound MCP credential or broker rather than exposing a general-purpose `apt_` token.
+- **Why:** Remote MCP clients should connect with only an Apito URL while the existing MCP tool handlers, stdio runtime, and `mcp_assistant` approval UX remain reusable.
+- **Affected:** Planning only; `apito-mcp` runtime code was not changed in this pass. Cloud is `https://mcp.apito.io/mcp`; local Studio is `http://localhost:4055/mcp`. Ask before implementation or `./command.sh save`.
+
+---
+## 2026-10-13 — CLI setup docs
+
+- **Changed:** README, `DEPLOYMENT.md`, and `TESTING.md` now describe `apito mcp connect`, `apito mcp config`, and `apito mcp serve`. Removed the `mcp-remote` token configs, the ts-node local setup, and the instruction to store an access token as a Worker secret.
+- **Why:** The CLI installs and launches the stdio bundle. The old client snippets put `apt_` tokens in config files.
+- **Affected:** `README.md`, `DEPLOYMENT.md`, `TESTING.md`, `.knowledge/README.md`, `.knowledge/ARCHITECTURE.md`. The console MCP page and token dialog in `apito-console-oss` match this setup. Uncommitted. Ask before `./command.sh save`.
+
+---
+
+## 2026-10-13 — stdio bundle
+
+- **Changed:** `npm run build:stdio` writes `dist/server.mjs`. `.github/workflows/mcp-runtime.yml` publishes `apito-mcp-<version>.tar.gz` and `SHA256SUMS` on a tag. README local client examples launch `apito mcp serve`.
+- **Why:** `apito-mcp` is not on npm, so the CLI needs a versioned archive instead of `npx apito-mcp`.
+- **Affected:** `package.json`, `src/index.ts` direct-run check, the release workflow, `.knowledge/features/mcp-stdio-runtime.md`. Typecheck passed. `node dist/server.mjs` exits when no token is set. The workflow has not been run. Uncommitted. Ask before `./command.sh save`.
+
+---
+
 ## 2026-10-11 — relation transition, tenant data, unique keys (v1.8.0)
 
 - **Changed:** `preview_relation_transition` and `migrate_relation` stage a cardinality change. `add_relation` refuses to change storage on an existing edge. Data tools take `tenant_id`. `upsert_unique_key` and `delete_unique_key` stage composite keys.

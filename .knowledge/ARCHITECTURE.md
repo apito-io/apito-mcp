@@ -5,7 +5,7 @@
 | File | Role |
 |------|------|
 | `src/index.ts` | MCP stdio server: schema + data tools, merges platform tools |
-| `src/worker.ts` | Cloudflare Workers SSE transport |
+| `src/worker.ts` | Retired Worker response. Tools run on the engine `/mcp` route. |
 | `src/platform-tools.ts` | Platform tool definitions |
 | `src/platform-handlers.ts` | Dispatch platform tools → `src/graphql/*` |
 | `src/graphql-client.ts` | System GraphQL HTTP client (Bearer `apt_`, canonical project/tenant headers) |
@@ -26,7 +26,7 @@
 
 ## Config (env)
 
-- `APITO_GRAPHQL_ENDPOINT` — default `http://localhost:5050/system/graphql`
+- `APITO_GRAPHQL_ENDPOINT` — `apito mcp serve` sets this from the account server URL plus `/system/graphql`. Local is `http://localhost:5055/system/graphql`.
 - `APITO_API_KEY` / `APITO_AUTH_TOKEN`
 - `TENANT_ID` / `APITO_TENANT_ID` — SaaS scope header
 - `APITO_MCP_EDITION` — `pro` (default) or `open`
@@ -42,4 +42,4 @@ fresh server/client/schema context with immutable project defaults; no shared cu
 project is mutated. The shared lease manager stores only random, TTL-bound,
 project/tenant-bound confirmation records.
 
-Last Updated: 2026-07-21
+Last Updated: 2026-10-13

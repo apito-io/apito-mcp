@@ -12,9 +12,9 @@ Part of the **apito** ecosystem. See `/.knowledge/projects/apito.md` for blast r
 
 ## Purpose
 
-**apito-mcp** is the Model Context Protocol server for Apito: schema migration, project data plane, and platform admin (tenants, app users, roles, media) via **system GraphQL** (`X-Apito-Key`).
+**apito-mcp** is the Model Context Protocol server for Apito: schema migration, project data plane, and platform admin (tenants, app users, roles, media) via **system GraphQL** (`Authorization: Bearer`).
 
-Transports: stdio (Cursor local), Cloudflare Workers SSE (remote).
+Clients connect with `apito mcp connect` and launch `apito mcp serve`. That process runs the cached Node bundle on stdio. The Cloudflare Worker SSE transport is a separate publish path and is not the client setup.
 
 ## Responsibilities
 
@@ -29,7 +29,7 @@ Transports: stdio (Cursor local), Cloudflare Workers SSE (remote).
 |----------|--------|
 | Monorepo `.cursor/mcp.json` | Per-project MCP server configs |
 | udbhabon app `.cursor/mcp.json` | kisti, protiva, prottoy, … |
-| apito-console-v4 MCP page | Setup docs for tokens + endpoint |
+| apito-console MCP page | Approval page for `apito mcp connect`; docs must not tell users to paste a token |
 | Engine system GraphQL | MCP must track resolver parity (searchTenants, searchUsers q, …) |
 
 ## Related
@@ -38,4 +38,4 @@ Transports: stdio (Cursor local), Cloudflare Workers SSE (remote).
 - Admin SDKs: same GraphQL ops as `js-admin-sdk` / `go-admin-sdk`
 - Feature: `apito/.knowledge/features/admin-sdk-contract.md`
 
-Last Updated: 2026-07-11
+Last Updated: 2026-10-13
