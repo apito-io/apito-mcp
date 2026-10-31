@@ -3124,10 +3124,17 @@ For migrations from any source (JSON export, another project, gap diff), call \`
 declare const process: any;
 declare const console: any;
 
+function fileURLFromArgv(argv1: string): string {
+    if (argv1.startsWith('file:')) return argv1;
+    if (argv1.startsWith('/')) return new URL(argv1, 'file://').href;
+    const cwd = String(process.cwd()).replace(/\/$/, '');
+    return new URL(`${cwd}/${argv1}`, 'file://').href;
+}
+
 const isDirectRun =
     typeof process !== 'undefined' &&
-    process.argv?.[1] &&
-    import.meta.url === new URL(process.argv[1], 'file:').href;
+    Boolean(process.argv?.[1]) &&
+    import.meta.url === fileURLFromArgv(String(process.argv[1]));
 
 if (isDirectRun) {
     // Default to system GraphQL endpoint for system queries like projectModelsInfo

@@ -1,98 +1,13 @@
-# Deployment Guide
+# Remote MCP
 
-## Prerequisites
+The MCP tool server is the Go adapter on the engine router.
 
-1. Cloudflare account with Workers enabled
-2. Wrangler CLI installed (`npm install -g wrangler`)
-3. Cloudflare API token or logged in via `wrangler login`
+- Cloud: `https://mcp.apito.io/mcp`
+- Local Studio: `http://localhost:4055/mcp` (nginx proxies protocol traffic to engine `5055`)
+- Custom: `https://<apito-host>/mcp`
 
-## Step 1: Authenticate with Cloudflare
+Clients configure that URL and complete OAuth in the Console. Do not put an `apt_` token in the client config or in a Worker secret. `/mcp` rejects `apt_` bearers and `api_key` query parameters.
 
-```bash
-wrangler login
-```
+`src/worker.ts` is a compatibility response. `/sse` and every other Worker path return 410 and point at the engine endpoint. Do not deploy it as a second tool server.
 
-## Step 2: Set Secrets
-
-Set the Apito authentication token as a Cloudflare secret:
-
-```bash
-# For development
-wrangler secret put APITO_AUTH_TOKEN --env development
-
-# For production
-wrangler secret put APITO_AUTH_TOKEN --env production
-```
-
-Optionally set the GraphQL endpoint:
-
-```bash
-wrangler secret put APITO_GRAPHQL_ENDPOINT --env development
-```
-
-## Step 3: Deploy
-
-### Deploy Development Version
-
-```bash
-npm run deploy -- --env development
-```
-
-### Deploy Production Version
-
-```bash
-npm run deploy -- --env production
-```
-
-## Step 4: Get Deployment URL
-
-After deployment, you'll get a URL like:
-
-- Development: `https://apito-mcp-dev.YOUR_SUBDOMAIN.workers.dev`
-- Production: `https://apito-mcp.YOUR_SUBDOMAIN.workers.dev`
-
-## Step 5: Configure Cursor
-
-Add to your Cursor MCP settings (usually `~/.cursor/mcp.json` or similar):
-
-```json
-{
-  "mcpServers": {
-    "apito": {
-      "url": "https://apito-mcp-dev.YOUR_SUBDOMAIN.workers.dev",
-      "transport": "http"
-    }
-  }
-}
-```
-
-## Testing Locally (STDIO)
-
-For local testing with stdio transport:
-
-```bash
-export APITO_AUTH_TOKEN="your-token-here"
-export APITO_GRAPHQL_ENDPOINT="http://localhost:5050/secured/graphql"
-node --loader ts-node/esm src/index.ts
-```
-
-Then configure Cursor for stdio:
-
-```json
-{
-  "mcpServers": {
-    "apito": {
-      "command": "node",
-      "args": [
-        "--loader",
-        "ts-node/esm",
-        "/Users/diablo/Projects/apito/apito-mcp/src/index.ts"
-      ],
-      "env": {
-        "APITO_AUTH_TOKEN": "your-token-here",
-        "APITO_GRAPHQL_ENDPOINT": "http://localhost:5050/secured/graphql"
-      }
-    }
-  }
-}
-```
+The TypeScript package remains the stdio runtime for `apito mcp serve` until `APITO_MCP_RUNTIME=http` is the default. `apito mcp update` still installs that runtime.

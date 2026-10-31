@@ -1,6 +1,8 @@
 # Apito MCP Server
 
-**Version 1.7.0** — see [CHANGELOG.md](./CHANGELOG.md).
+**Deprecated.** Remote MCP is the engine route `/mcp`. Do not deploy this package as a tool server, and do not put an `apt_` token in a client config. Cursor and other clients use the engine URL and OAuth. This checkout remains only as the temporary Node stdio runtime for `apito mcp serve` until `APITO_MCP_RUNTIME=http` is the default.
+
+**Version 1.8.0** — see [CHANGELOG.md](./CHANGELOG.md).
 
 A Model Context Protocol (MCP) server for [Apito](https://apito.io) - an API builder and headless CMS. This server enables LLMs like Claude to interact with Apito's system GraphQL API to create models, manage fields, and build schemas.
 
@@ -16,8 +18,8 @@ A Model Context Protocol (MCP) server for [Apito](https://apito.io) - an API bui
 - **Full Field Type Support**: All Apito field types including text, multiline, number, date, boolean, media, object, repeated, list (with sub-types), and geo
 - **Resources**: Expose model schemas as MCP resources for easy access
 - **Error Handling**: Comprehensive error handling with detailed messages
-- **Cloudflare Workers**: Deploy as a remote MCP server for use with any MCP client
-- **Project-Dependent API Keys**: API keys are passed per-request, allowing different projects to use the same worker
+- **Remote HTTP**: The engine serves Streamable HTTP at `/mcp`. This package is the stdio compatibility runtime.
+- **Project-Dependent grants**: Remote clients use OAuth. The bearer on `/mcp` is a resource-bound credential, not an `apt_` token.
 - **Schema versioning (pro)**: Stage schema mutations into a draft; verify via `get_effective_schema`; user publishes in Console — MCP never publishes
 - **Platform management**: Full project administration beyond schema — tenant catalog, app end-users, auth testing, roles/settings/API keys, webhooks/plugins/functions/media, and extended data operations
 - **Edition split**: `APITO_MCP_EDITION=open` hides pro-only tools (tenant catalog, some schema versioning extras); default is `pro`
@@ -202,7 +204,7 @@ Live tenant/user tests need `APITO_API_KEY`, `APITO_PROJECT_ID`, and optionally 
 
 ## Schema versioning workflow (pro projects)
 
-When `PRO_SCHEMA_VERSIONING_ENABLED=true` on the engine, schema mutations **stage a draft** instead of applying immediately.
+When `SCHEMA_STAGING_ENABLED=true` on the engine, schema mutations **stage a draft** instead of applying immediately.
 
 1. Call **`get_schema_migration_guide`** (or read **`apito://schema-migration-guide`**) before any migration or bulk schema work.
 2. Call **`get_schema_versioning_status`** at the start of schema work.
@@ -244,58 +246,36 @@ On **SaaS projects**, models can be:
 
 Call **`get_project_context`** first on SaaS projects, then **`get_saas_model_guide`** before creating models.
 
-### MCP Client Configuration (Cursor / local stdio)
+### Connect with the Apito CLI
 
-**Monorepo path (this workspace):**
+`apito mcp connect` is the setup. It asks Local, Cloud, or Custom, opens the console approval page, and stores a read-only `mcp_assistant` token separately from the CLI token. Local calls the engine at `http://localhost:5055` and opens `http://localhost:4055/mcp`. Cloud uses `https://api.apito.io` and opens the console URL that server returns. Custom asks for a server URL. There is no token flag.
+
+After approval the CLI downloads the versioned `server.mjs` bundle into `~/.apito/mcp` and checks `SHA256SUMS`. A failed download keeps the last good copy. `apito mcp update` refreshes the bundle. `apito mcp serve` is the process Cursor or Claude launches. It needs Node.js and a project, and it does not check for a newer bundle on every start.
+
+```bash
+apito mcp connect
+apito mcp config --client cursor
+apito mcp config --client claude
+```
+
+`apito mcp config` prints a client entry with no token:
 
 ```json
 {
   "mcpServers": {
-    "my-project-mcp": {
-      "command": "npx",
-      "args": ["-y", "tsx", "/Users/diablo/Projects/monorepo/apito/apito-mcp/src/index.ts"],
-      "env": {
-        "APITO_GRAPHQL_ENDPOINT": "http://localhost:5050/system/graphql",
-        "APITO_API_KEY": "apt_...",
-        "APITO_ALLOWED_PROJECT_IDS": "your-project-id",
-        "APITO_DEFAULT_PROJECT_ID": "your-project-id",
-        "TENANT_ID": "optional-for-saas"
-      }
+    "apito": {
+      "command": "apito",
+      "args": ["mcp", "serve", "--account", "local", "--project", "your-project-id"]
     }
   }
 }
 ```
 
-`APITO_API_KEY` (or `APITO_AUTH_TOKEN`) must be a unified `apt_` access token generated in Console → Access Token, sent as `Authorization: Bearer`. Legacy `mcp-`/`cli-`/`sdk-` prefixed keys are retired — the server refuses to start with one (`TOKEN_FORMAT_RETIRED`). Use one MCP server entry per Apito project access token. **Restart MCP** in Cursor after path or env changes.
+Use `--account cloud` after a Cloud connect. Pass `--project` unless the approval selected exactly one project. Add `--tenant` only when the grant includes that tenant. Restart the client after saving the config.
 
-### MCP Client Configuration (Cursor / mcp-remote)
+A `mcp_assistant` token cannot call write or deploy tools; those return `CAPABILITY_DENIED`. Broader tokens stay on the Console Access Token page. Deleting the local credential does not revoke the server token.
 
-Add the apito-mcp server to your MCP client config (e.g. Cursor `~/.cursor/mcp.json` or project `.cursor/mcp.json`):
-
-```json
-{
-  "mcpServers": {
-    "apito-mcp": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "mcp-remote",
-        "https://apito-mcp.apito.workers.dev/sse",
-        "--header",
-        "Authorization:Bearer ${APITO_API_KEY}",
-        "--header",
-        "X-Apito-Tenant-ID:${TENANT_ID}"
-      ],
-      "env": {
-        "APITO_API_KEY": "apt_your-access-token-here",
-        "TENANT_ID": "optional-tenant-id-for-saas"
-      }
-    }
-  }
-}
-```
-
-Replace `apt_your-access-token-here` with your Apito access token (Console → Access Token). The `Authorization: Bearer` header is sent with each request to the remote worker. (The worker also still accepts `X-Apito-Key` or `?api_key=` for backwards-compatible transport into the MCP server itself, but the outbound call from the MCP server to the engine always uses `Authorization: Bearer`.)
+**Working on this repo:** set `APITO_MCP_DIR` to this checkout to run `src/index.ts` through `npx tsx`, or set `APITO_MCP_COMMAND` to replace the launch command. `APITO_MCP_RELEASE_URL` points the downloader at another manifest. Those overrides are for development. Client configs still launch `apito mcp serve` and do not contain the token.
 
 ## MCP Tools
 
@@ -798,7 +778,7 @@ All errors are logged to stderr (important for STDIO servers).
 3. **List Fields**: For dropdown and multiSelect, always provide `validation.fixed_list_elements` and `validation.fixed_list_element_type`
 4. **Nested Fields**: Set `is_object_field=true` for `object` and `repeated` field types
 5. **Parent Fields**: Use `parent_field` parameter when adding nested fields to object or repeated fields
-6. **API Keys**: For remote deployments, API keys are project-dependent and must be provided per-request, not stored as Cloudflare secrets
+6. **Access**: Run `apito mcp connect`. Do not paste the token into the client config. `apito mcp serve` reads the stored MCP token.
 7. **Relations**: Use `add_relation` to create bidirectional relationships between models
 8. **List filters by related model**: On public `*List` queries, use **`relation`** — not **`connection`** — to filter by linked models (has_one, has_many, M:N). Example: `studentList(relation: { class: { _id: { eq: "…" } } })` when student has one class. Read `apito://project-query-guide` for full examples; `connection` is only for advanced anchor-document traversal.
 
@@ -829,124 +809,13 @@ query MyQuery {
 ```
 
 
-### Cursor IDE
+### Clients
 
-Add to `~/.cursor/mcp.json`:
+Cursor, VS Code, and Claude Desktop all launch the same command. Run `apito mcp config --client cursor` or `apito mcp config --client claude`, save that block, and restart the client. The block runs `apito mcp serve` and does not contain a token.
 
-**Local (STDIO):**
+### Testing the connection
 
-```json
-{
-  "mcpServers": {
-    "apito": {
-      "command": "npx",
-      "args": [
-        "tsx",
-        "/Users/your-username/Projects/apito/apito-mcp/src/index.ts"
-      ],
-      "env": {
-        "APITO_API_KEY": "apt_your-access-token-here",
-        "APITO_GRAPHQL_ENDPOINT": "https://api.apito.io/system/graphql"
-      }
-    }
-  }
-}
-```
-
-**Remote (Cloudflare Workers):**
-
-```json
-{
-  "mcpServers": {
-    "apito-production": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "mcp-remote",
-        "https://apito-mcp.apito.workers.dev/sse",
-        "--header",
-        "Authorization:Bearer ${APITO_API_KEY}"
-      ],
-      "env": {
-        "APITO_API_KEY": "apt_your-access-token-here"
-      }
-    }
-  }
-}
-```
-
-**Note**: The access token is passed via the `Authorization: Bearer` header using the `--header` flag. The `env.APITO_API_KEY` environment variable is automatically substituted by `mcp-remote`. Tokens must be unified `apt_` access tokens (Console → Access Token) — legacy `mcp-`/`cli-`/`sdk-` prefixed keys are retired.
-
-Restart Cursor after configuration.
-
-### VS Code
-
-Install the [MCP extension](https://marketplace.visualstudio.com/items?itemName=modelcontextprotocol) and configure in settings:
-
-```json
-{
-  "mcp.servers": {
-    "apito": {
-      "command": "npx",
-      "args": ["tsx", "/path/to/apito-mcp/src/index.ts"],
-      "env": {
-        "APITO_API_KEY": "your-api-key-here"
-      }
-    }
-  }
-}
-```
-
-### Claude Desktop
-
-Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%/Claude/claude_desktop_config.json` (Windows):
-
-```json
-{
-  "mcpServers": {
-    "apito": {
-      "command": "npx",
-      "args": ["tsx", "/path/to/apito-mcp/src/index.ts"],
-      "env": {
-        "APITO_API_KEY": "your-api-key-here",
-        "APITO_GRAPHQL_ENDPOINT": "https://api.apito.io/system/graphql"
-      }
-    }
-  }
-}
-```
-
-### ChatGPT / OpenAI
-
-ChatGPT doesn't directly support MCP, but you can use the remote Cloudflare Workers endpoint via HTTP/SSE. You'll need to use an MCP proxy or client library.
-
-### Other MCP Clients
-
-Any MCP-compatible client can connect to:
-
-- **Local**: STDIO transport via `npx tsx src/index.ts`
-- **Remote**: SSE transport via `https://apito-mcp.apito.workers.dev/sse` (requires `mcp-remote` proxy)
-
-### Environment Variables
-
-**For Remote Deployments (Cloudflare Workers):**
-
-The API key is **not** stored as a Cloudflare Worker secret. It must be provided by the MCP client in each request. This allows the same worker to serve multiple projects.
-
-Optional: Set GraphQL endpoint secret if you need to override the default:
-
-```bash
-# Set GraphQL endpoint (optional, defaults to https://api.apito.io/system/graphql)
-npx wrangler secret put APITO_GRAPHQL_ENDPOINT --env production
-```
-
-**For Local Deployments (STDIO):**
-
-Set environment variables in your MCP client configuration (see examples above).
-
-### Testing the Connection
-
-You can test the MCP server connection using the MCP Inspector or by checking if tools are available in your client. The server should expose schema tools (`create_model`, `add_field`, …), data tools (`get_data`, `upsert_data`, …), schema versioning read tools, and **platform tools** (`list_tenants`, `search_app_users`, `list_roles`, …). Run `pnpm test:tenant-users` for tenant/user smoke tests and `pnpm test:versioning` for schema versioning tests.
+After the client restarts, the server should expose schema tools (`create_model`, `add_field`, …), data tools (`get_data`, `upsert_data`, …), schema versioning read tools, and platform tools (`list_tenants`, `search_app_users`, `list_roles`, …). A `mcp_assistant` token returns `CAPABILITY_DENIED` for write and deploy tools. Run `pnpm test:tenant-users` for tenant/user smoke tests and `pnpm test:versioning` for schema versioning tests.
 
 ## License
 

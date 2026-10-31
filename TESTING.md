@@ -1,63 +1,22 @@
-# Testing Guide
+# Testing
 
-## Local Testing (STDIO)
+## Client
 
-The MCP server has been configured in `~/.cursor/mcp.json` for local testing.
+1. The engine is reachable. Local engine is `http://localhost:5055`. The console and public MCP URL are `http://localhost:4055`.
+2. Node.js is installed for the default stdio runtime.
+3. Run `apito mcp connect`, then `apito mcp config --client cursor`.
+4. Restart the client. It launches `apito mcp serve`. The config has no token.
+5. For URL-only setup, use `apito mcp config --transport http`. The client opens `/mcp?request_id=…` and must not be given an `apt_` token.
 
-### Prerequisites
+Ask the client to list models. A `mcp_assistant` token can read. Write and deploy tools return `CAPABILITY_DENIED`.
 
-1. Apito server running on `http://localhost:5050`
-2. Node.js and npm installed
-3. Dependencies installed: `npm install`
+## This checkout
 
-### Test the Server
-
-1. Restart Cursor to load the new MCP configuration
-2. The MCP server will start automatically when Cursor connects
-3. Test by asking Cursor to create a model named "fahim"
-
-### Example Test Command
-
-In Cursor chat, try:
-
-```
-Use the apito MCP server to create a model named "fahim"
+```bash
+pnpm install
+pnpm run typecheck
+pnpm test:tenant-users
+pnpm test:versioning
 ```
 
-Or more specifically:
-
-```
-Call the create_model tool from apito MCP with model_name="fahim"
-```
-
-## Cloudflare Deployment
-
-### Development (Test) Version
-
-- URL: `https://apito-mcp-dev.apito.workers.dev`
-- Status: ✅ Deployed
-- Secrets: Configured with token and endpoint
-
-### Production Version
-
-- Will be deployed after local testing is confirmed
-
-## Troubleshooting
-
-### Server Not Starting
-
-- Check that Apito server is running on localhost:5050
-- Verify the token is correct
-- Check Cursor logs for MCP errors
-
-### Connection Issues
-
-- Ensure `ts-node` is installed: `npm install --save-dev ts-node`
-- Verify the path to `src/index.ts` is correct
-- Check environment variables are set correctly
-
-### Model Creation Fails
-
-- Verify the Bearer token has proper permissions
-- Check Apito server logs
-- Ensure the GraphQL endpoint is accessible
+`APITO_MCP_DIR` points `apito mcp serve` at `src/index.ts` through `npx tsx`. Leave it unset to run the installed bundle in `~/.apito/mcp`.

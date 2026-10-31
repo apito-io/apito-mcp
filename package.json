@@ -1,7 +1,7 @@
 {
   "name": "apito-mcp",
   "version": "1.8.0",
-  "description": "MCP server for Apito API builder and headless CMS",
+  "description": "Deprecated. Remote MCP is the engine /mcp endpoint. This package is only the temporary Node stdio runtime.",
   "type": "module",
   "main": "src/index.ts",
   "scripts": {
@@ -10,6 +10,7 @@
     "deploy:production": "wrangler deploy --env production",
     "deploy:development": "wrangler deploy --env development",
     "build": "tsc",
+    "build:stdio": "esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/server.mjs --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\"",
     "typecheck": "tsc --noEmit",
     "test:versioning": "tsx test-schema-versioning.ts",
     "test:tenant-users": "tsx test-tenant-users.ts",
@@ -20,7 +21,7 @@
     "test:system-logs": "tsx test-system-logs.ts",
     "test:physical-health": "tsx test-physical-health.ts",
     "playground:mcp": "tsx playground-mcp.ts",
-    "start": "node dist/index.js"
+    "start": "node dist/server.mjs"
   },
   "keywords": [
     "mcp",
@@ -37,6 +38,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20241106.0",
     "@types/node": "^20.19.25",
+    "esbuild": "^0.25.10",
     "ts-node": "^10.9.2",
     "tsx": "^4.21.0",
     "typescript": "^5.3.3",
