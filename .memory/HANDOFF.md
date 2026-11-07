@@ -1,5 +1,10 @@
 # apito-mcp — Handoff
 
+## Subscription discount (2026-11-02)
+
+- **Done:** Tool arg, handler, and `UPDATE_TENANT` variable `$subscription_discount: Float = null`. Search selects the offer fields.
+- **Do not:** Treat `plan_tier` on `update_tenant` as a successful plan change. `./command.sh save` until asked.
+
 ## Worker retirement (2026-10-13)
 
 Do not deploy `src/worker.ts` as a tool server. Engine `/mcp` owns remote tools. `pnpm typecheck` was not run because `node_modules` is not installed in this checkout.

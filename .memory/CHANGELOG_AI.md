@@ -1,5 +1,11 @@
 # apito-mcp — AI Changelog
 
+## 2026-11-02 — tenant subscription discount
+
+- **Changed:** `update_tenant` writes `subscription_discount` when the argument is present.
+- **Why:** Operators set the deal from MCP without a new plan row.
+- **Affected:** `src/platform-tools.ts`, `src/platform-handlers.ts`, `src/graphql/tenants.ts`, open-core `mcp/operations.go`. Ask before `./command.sh save`.
+
 ## 2026-10-13 — retire the Worker tool server
 
 - **Changed:** `src/worker.ts` now returns 410. Docs point remote clients at the engine URL.

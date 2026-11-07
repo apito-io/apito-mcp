@@ -1,5 +1,9 @@
 # apito-mcp — Current
 
+## Now — update_tenant discount (2026-11-02)
+
+`update_tenant` accepts `subscription_discount`. The GraphQL variable defaults to null, so an omitted value does not zero the column. `plan_tier` on this tool is still rejected by the engine. Uncommitted. Ask before `./command.sh save`.
+
 ## Now — Worker tools are retired (2026-10-13)
 
 `src/worker.ts` returns 410 for every path and points clients at the engine `/mcp` URL. This package remains the Node stdio runtime until HTTP is the default. README, DEPLOYMENT, and TESTING describe that split. The Go catalog is tested against tool names in this tree. Not committed.
