@@ -63,7 +63,7 @@ export const PLATFORM_TOOL_DEFINITIONS: PlatformTool[] = [
   {
     name: 'update_tenant',
     proOnly: true,
-    description: '[pro] Update tenant catalog row (updateTenant). Supports plan_tier.',
+    description: '[pro] Update tenant catalog row (updateTenant). Writes subscription_discount. Plan changes use the subscription tools.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -73,7 +73,11 @@ export const PLATFORM_TOOL_DEFINITIONS: PlatformTool[] = [
         domain: { type: 'string' },
         plan_tier: {
           type: 'string',
-          description: 'SaaS plan slug (free, paid, paid_plus, ultra)',
+          description: 'SaaS plan slug (free, paid, paid_plus, ultra). Not applied by updateTenant; use the subscription tools.',
+        },
+        subscription_discount: {
+          type: 'number',
+          description: 'Amount off the catalog price of plan_tier. Default 0. Must be >= 0. Same currency as the plan.',
         },
       },
       required: ['tenant_id'],

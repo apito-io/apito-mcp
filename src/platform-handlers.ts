@@ -140,6 +140,8 @@ export async function handlePlatformTool(
             data: args.data != null ? String(args.data) : undefined,
             domain: args.domain != null ? String(args.domain) : undefined,
             plan_tier: args.plan_tier != null ? String(args.plan_tier) : undefined,
+            subscription_discount:
+              args.subscription_discount != null ? Number(args.subscription_discount) : undefined,
           },
           ro
         )

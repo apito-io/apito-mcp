@@ -38,7 +38,7 @@ async function main() {
       description:
         "Free: food_order cap 100; no CSV/Excel; no ledger/reports UI; employee writes blocked",
       logic_executions: ["*"],
-      quotas: { "max_records.food_order": 100 },
+      quotas: { "max_records.food_order": "M100" },
       api_permissions: { "*": all, employee: ro },
       prices: price(0),
       provider_products: [],
@@ -51,7 +51,7 @@ async function main() {
       description:
         "Pro: food_order cap 500; CSV import/export only (soft UI); no Excel; no ledger/reports UI; employee unlocked",
       logic_executions: ["*"],
-      quotas: { "max_records.food_order": 500 },
+      quotas: { "max_records.food_order": "M500" },
       api_permissions: { "*": all },
       prices: price(299),
       provider_products: playSku("rosna_pro_monthly"),
@@ -64,7 +64,7 @@ async function main() {
       description:
         "Pro+: food_order cap 1000; CSV+Excel; ledger/reports; full features",
       logic_executions: ["*"],
-      quotas: { "max_records.food_order": 1000 },
+      quotas: { "max_records.food_order": "M1000" },
       api_permissions: { "*": all },
       prices: price(799),
       provider_products: playSku("rosna_pro_plus_monthly"),
@@ -76,7 +76,7 @@ async function main() {
       name: "Ultra",
       description: "Ultra: unlimited food_order quota; all features",
       logic_executions: ["*"],
-      quotas: {},
+      quotas: { "max_records.food_order": "M3500" },
       api_permissions: { "*": all },
       prices: price(1499),
       provider_products: playSku("rosna_ultra_monthly"),

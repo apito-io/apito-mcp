@@ -11,6 +11,7 @@ const GET_TENANTS = `
         data
         domain
         plan_tier
+        subscription_discount
       }
     }
   }
@@ -30,14 +31,15 @@ const CREATE_TENANT = `
 `;
 
 const UPDATE_TENANT = `
-  mutation UpdateTenant($tenant_id: String!, $name: String, $data: String, $domain: String, $plan_tier: String) {
-    updateTenant(tenant_id: $tenant_id, name: $name, data: $data, domain: $domain, plan_tier: $plan_tier) {
+  mutation UpdateTenant($tenant_id: String!, $name: String, $data: String, $domain: String, $plan_tier: String, $subscription_discount: Float = null) {
+    updateTenant(tenant_id: $tenant_id, name: $name, data: $data, domain: $domain, plan_tier: $plan_tier, subscription_discount: $subscription_discount) {
       id
       name
       status
       data
       domain
       plan_tier
+      subscription_discount
     }
   }
 `;
@@ -85,6 +87,11 @@ const SEARCH_TENANTS = `
         icon
         data
         plan_tier
+        subscription_discount
+        list_price
+        final_price
+        price_currency
+        price_error
         created_at
       }
     }
@@ -120,6 +127,7 @@ export async function updateTenant(
     data?: string;
     domain?: string;
     plan_tier?: string;
+    subscription_discount?: number;
   },
   reqOpts?: GraphQLRequestOptions
 ): Promise<TenantListItem> {
