@@ -41,12 +41,9 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- **`scripts/upsert-kisti-plans.ts`** — Free + Pro (`paid`) for `kisti_mvtgi` with
-  `provider_products` → `kisti_pro_monthly` (requires Studio Plan monetization fields).
-
 ### Docs
 
-- Engine 2026-08-11: idle tenant catalog / settings / bulk deletes are Console + system GraphQL. MCP tenant tools unchanged; no required bump for Protiva/Rosna.
+- Engine 2026-08-11: idle tenant catalog / settings / bulk deletes are Console + system GraphQL. MCP tenant tools unchanged.
 
 ## [1.8.0] - 2026-10-11
 

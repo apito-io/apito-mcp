@@ -13,8 +13,7 @@ type McpConfig = {
 
 type Json = Record<string, unknown>;
 
-const DEFAULT_CONFIG =
-  '/Users/diablo/go/src/gitlab.com/apito.io/engine/.cursor/mcp.json';
+const DEFAULT_CONFIG = 'mcp.json';
 
 const help = `Apito MCP playground
 
@@ -27,15 +26,15 @@ Usage:
   pnpm playground:mcp relation-smoke [server] [known_as]
 
 Defaults:
-  server: kisti-db-mcp
+  server: demo-db-mcp
   config: MCP_CONFIG_PATH or ${DEFAULT_CONFIG}
 
 Examples:
-  pnpm playground:mcp tools kisti-db-mcp
-  pnpm playground:mcp call kisti-db-mcp get_schema_versioning_status '{}'
-  pnpm playground:mcp call kisti-db-mcp list_models '{"source":"effective"}'
-  pnpm playground:mcp call kisti-db-mcp get_model_schema '{"model_name":"movie","source":"effective"}'
-  pnpm playground:mcp relation-smoke kisti-db-mcp debug_probe
+  pnpm playground:mcp tools demo-db-mcp
+  pnpm playground:mcp call demo-db-mcp get_schema_versioning_status '{}'
+  pnpm playground:mcp call demo-db-mcp list_models '{"source":"effective"}'
+  pnpm playground:mcp call demo-db-mcp get_model_schema '{"model_name":"movie","source":"effective"}'
+  pnpm playground:mcp relation-smoke demo-db-mcp debug_probe
 `;
 
 function loadConfig(): McpConfig {
@@ -169,7 +168,7 @@ async function relationSmoke(server: ApitoMCPServer, knownAs?: string) {
 async function main() {
   const [, , command, maybeServer, ...rest] = process.argv;
   const config = loadConfig();
-  const defaultServer = 'kisti-db-mcp';
+  const defaultServer = 'demo-db-mcp';
 
   if (!command || command === 'help' || command === '--help') {
     console.log(help);
